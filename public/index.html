@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>홈 CCTV</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0c0e11">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="description" content="두 대 이상의 기기로 쓰는 실시간 CCTV 웹앱입니다. 한 기기는 카메라로 설치해 두고 다른 기기는 뷰어로 접속해 영상을 봅니다. 4자리 연결 코드로 짝을 맞추고 WebRTC로 영상을 주고받습니다. 홈캠, 베이비캠, 펫캠, 보안 카메라와 비슷합니다.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -55,6 +61,11 @@ button+button{margin-top:10px}
   </div>
   <button id="goCam">📷 이 기기를 카메라로 사용</button>
   <button id="goView" class="sec">📺 이 기기를 뷰어로 사용</button>
+  <div class="row" style="margin-top:10px">
+    <button id="installBtn" class="sec hide">📲 앱으로 설치</button>
+    <button class="sec fsBtn">⛶ 전체화면</button>
+  </div>
+  <div id="iosHint" class="note hide">아이폰/아이패드: Safari 하단 <b>공유 버튼 → 홈 화면에 추가</b>를 누르면 앱처럼 전체화면으로 실행돼요.</div>
   <div class="note">영상은 서버를 거치지 않고 기기 사이에서 직접 전송됩니다.</div>
   <div id="homeErr" class="err hide"></div>
 </section>
@@ -73,6 +84,7 @@ button+button{margin-top:10px}
     <button class="sec" id="camBlack">⬛ 검은 화면</button>
   </div>
   <button class="sec" id="camNotice" style="margin-top:10px">🔴 "CCTV 촬영 중" 화면</button>
+  <button class="sec fsBtn" style="margin-top:10px">⛶ 전체화면</button>
   <button class="sec" id="camStop" style="margin-top:10px">⏹ 종료</button>
   <div class="chk"><input type="checkbox" id="audioChk"><label for="audioChk" style="margin:0;color:var(--fg)">소리도 함께 전송 (켜면 카메라가 재시작돼요)</label></div>
   <div class="note">설치 후에는 충전기를 연결하고 이 화면을 켜 두세요. 화면 꺼짐은 자동으로 막지만 앱을 닫으면 중단돼요.</div>
@@ -256,6 +268,33 @@ $("vSnap").onclick=()=>{
     const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="cctv-"+Date.now()+".png";a.click()
   });
 };
+
+/* ---------- 전체화면 / 앱 설치 ---------- */
+const standalone=matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches||navigator.standalone;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const de=document.documentElement;
+function fsOn(){return document.fullscreenElement||document.webkitFullscreenElement}
+function setFsLabel(){document.querySelectorAll(".fsBtn").forEach(b=>b.textContent=fsOn()?"⮌ 전체화면 해제":"⛶ 전체화면")}
+document.querySelectorAll(".fsBtn").forEach(b=>{
+  if(standalone){b.classList.add("hide");return}
+  b.onclick=async()=>{
+    try{
+      if(fsOn())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+      else await (de.requestFullscreen||de.webkitRequestFullscreen).call(de);
+    }catch(e){
+      const m="이 브라우저는 전체화면을 지원하지 않아요. 홈 화면에 추가해 앱으로 열면 전체화면으로 실행돼요.";
+      err(cur==="cam"?"camErr":"homeErr",m);
+    }
+  };
+});
+document.addEventListener("fullscreenchange",setFsLabel);
+document.addEventListener("webkitfullscreenchange",setFsLabel);
+let dp=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();dp=e;$("installBtn").classList.remove("hide")});
+$("installBtn").onclick=async()=>{if(!dp)return;dp.prompt();try{await dp.userChoice}catch(e){}dp=null;$("installBtn").classList.add("hide")};
+window.addEventListener("appinstalled",()=>$("installBtn").classList.add("hide"));
+if(isIOS&&!standalone)$("iosHint").classList.remove("hide");
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 })();
 </script>
 </body>

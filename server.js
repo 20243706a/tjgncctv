@@ -6,6 +6,7 @@ const { WebSocketServer } = require("ws");
 
 const PORT = process.env.PORT || 3000;
 const MAX_PER_ROOM = 8;
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml" };
 const rooms = new Map(); // code -> Set<ws>
 
 const server = http.createServer((req, res) => {
@@ -18,9 +19,17 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify({ ice }));
   }
   if (req.url === "/healthz") { res.writeHead(200); return res.end("ok"); }
-  fs.readFile(path.join(__dirname, "public", "index.html"), (e, d) => {
-    if (e) { res.writeHead(500); return res.end("error"); }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+  const pub = path.join(__dirname, "public");
+  let p;
+  try { p = decodeURIComponent(req.url.split("?")[0]); } catch (e) { res.writeHead(400); return res.end(); }
+  if (p === "/") p = "/index.html";
+  const f = path.normalize(path.join(pub, p));
+  if (!f.startsWith(pub)) { res.writeHead(403); return res.end(); }
+  fs.readFile(f, (e, d) => {
+    if (e) { res.writeHead(404); return res.end("not found"); }
+    const h = { "Content-Type": MIME[path.extname(f)] || "application/octet-stream" };
+    if (p === "/sw.js" || p === "/index.html") h["Cache-Control"] = "no-cache";
+    res.writeHead(200, h);
     res.end(d);
   });
 });
