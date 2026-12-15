@@ -35,6 +35,10 @@ button+button{margin-top:10px}
 .big{margin-top:12px}
 .note{font-size:12px;color:var(--mut);line-height:1.5;margin-top:14px}
 .err{color:var(--acc);font-size:14px;margin-top:10px}
+#cover{position:fixed;inset:0;z-index:99;background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;color:#8a1c1c;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#cover .rd{width:14px;height:14px;border-radius:50%;background:#b3201f;animation:b 1.6s infinite}
+#cover .t{font-size:20px;font-weight:700;letter-spacing:2px;color:#7a1a1a}
+#cover .h{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom,0px));font-size:12px;color:#2a2a2a}
 </style>
 </head>
 <body>
@@ -66,8 +70,9 @@ button+button{margin-top:10px}
   </div>
   <div class="row">
     <button class="sec" id="flip">🔄 전·후면 전환</button>
-    <button class="sec" id="camBlack">🌑 화면 어둡게</button>
+    <button class="sec" id="camBlack">⬛ 검은 화면</button>
   </div>
+  <button class="sec" id="camNotice" style="margin-top:10px">🔴 "CCTV 촬영 중" 화면</button>
   <button class="sec" id="camStop" style="margin-top:10px">⏹ 종료</button>
   <div class="chk"><input type="checkbox" id="audioChk"><label for="audioChk" style="margin:0;color:var(--fg)">소리도 함께 전송 (켜면 카메라가 재시작돼요)</label></div>
   <div class="note">설치 후에는 충전기를 연결하고 이 화면을 켜 두세요. 화면 꺼짐은 자동으로 막지만 앱을 닫으면 중단돼요.</div>
@@ -91,6 +96,7 @@ button+button{margin-top:10px}
 </section>
 
 </div>
+<div id="cover" class="hide"><div class="rd"></div><div class="t" id="coverTxt">CCTV 촬영 중</div><div class="h">빠르게 두 번 탭하면 해제</div></div>
 
 <script>
 (function(){
@@ -187,7 +193,7 @@ function stopAll(){
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
   if(wake){wake.release().catch(()=>{});wake=null}
   $("camVideo").srcObject=null;$("viewVideo").srcObject=null;
-  document.body.style.background="";
+  cover(false);
   cur="home";show("home");
 }
 
@@ -230,12 +236,15 @@ $("goView").onclick=()=>{
 };
 $("flip").onclick=async()=>{facing=facing==="environment"?"user":"environment";try{await startStream()}catch(e){err("camErr","카메라 전환 실패: "+e.message)}};
 $("audioChk").onchange=async()=>{if(cur==="cam"){try{await startStream()}catch(e){err("camErr","마이크 권한이 필요해요.");$("audioChk").checked=false}}};
-$("camBlack").onclick=()=>{
-  const dark=document.body.style.background==="rgb(0, 0, 0)";
-  document.body.style.background=dark?"":"#000";
-  $("camBlack").textContent=dark?"🌑 화면 어둡게":"☀️ 화면 밝게";
-  document.querySelector("#cam .card").style.visibility=dark?"":"hidden";
-};
+function cover(on,notice){
+  const c=$("cover");c.classList.toggle("hide",!on);
+  $("coverTxt").style.display=notice?"":"none";c.querySelector(".rd").style.display=notice?"":"none";
+  if(on&&notice){}
+}
+$("camBlack").onclick=()=>cover(true,false);
+$("camNotice").onclick=()=>cover(true,true);
+let lastTap=0;
+$("cover").addEventListener("pointerdown",()=>{const n=Date.now();if(n-lastTap<400)cover(false);lastTap=n});
 $("camStop").onclick=stopAll;$("vStop").onclick=stopAll;
 $("vFull").onclick=()=>{const v=$("vbox");(v.requestFullscreen||v.webkitRequestFullscreen||(()=>{$("viewVideo").webkitEnterFullscreen&&$("viewVideo").webkitEnterFullscreen()})).call(v)};
 $("vSound").onclick=()=>{const v=$("viewVideo");v.muted=!v.muted;$("vSound").textContent=v.muted?"🔇 소리 켜기":"🔊 소리 끄기"};
